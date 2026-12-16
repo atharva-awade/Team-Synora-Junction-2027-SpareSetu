@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:111518,100:FFC61A&height=230&section=header&text=SpareSetu&fontSize=70&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=No%20line%20stops%20for%20want%20of%20a%20part&descAlignY=60&descSize=20" width="100%"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:111518,100:FFC61A&height=230&section=header&text=SpareSetu%3A%20The%2060-Minute%20Rescue%20for%20Stopped%20Production%20Lines&fontSize=26&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=No%20line%20stops%20for%20want%20of%20a%20part&descAlignY=60&descSize=20" width="100%"/>
 
 <p>
   <img src="https://img.shields.io/badge/Team-Synora-FFC61A?style=for-the-badge&logoColor=white" />

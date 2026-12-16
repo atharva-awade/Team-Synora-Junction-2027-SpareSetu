@@ -446,9 +446,9 @@ class StagePage extends ConsumerWidget {
                 );
               }),
             ),
-            const CaptionBar(),
           ]),
         ),
+        const Positioned(left: 0, right: 0, bottom: 6, child: Center(child: CaptionBar())),
       ]),
     );
   }

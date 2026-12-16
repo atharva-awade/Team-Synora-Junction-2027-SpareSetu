@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n.dart';
 import '../../core/theme.dart';
+import '../../state/rescue.dart';
 import '../home/home_screen.dart';
 import '../rescue/rescue_screen.dart';
 import '../store/store_screen.dart';
@@ -22,6 +23,10 @@ class _PlantAppState extends ConsumerState<PlantApp> {
   @override
   Widget build(BuildContext context) {
     final lx = ref.watch(lxProvider);
+    // When a line stops, jump straight to the rescue.
+    ref.listen(rescueProvider, (prev, next) {
+      if (prev != null && !prev.halted && next.halted && tab != 1) go(1);
+    });
     final tabs = <(String, IconData)>[
       (lx.t('home'), Icons.home),
       (lx.t('rescue'), Icons.support),

@@ -12,9 +12,25 @@ const parts = <Part>[
   Part('p-seal', 'Gearbox oil seal', '35×62×8 mm', 'conv-c2', 95),
   Part('p-coupling', 'Jaw coupling spider', 'GR-28, 92 Shore A', 'conv-c2', 340),
   Part('p-sensor', 'Inductive sensor M18', 'NPN, 8 mm range', 'conv-c2', 780),
+  Part('pm-impeller', 'Impeller 120 mm', 'SS304, closed, 4 vane', 'pump-p1', 3400),
+  Part('pm-seal', 'Mechanical seal 28 mm', 'Carbon / SiC, EPDM', 'pump-p1', 1150),
+  Part('pm-bearing', 'Pump bearing 6306', 'Deep groove, 30×72×19 mm', 'pump-p1', 260),
+  Part('pm-coupling', 'Pump coupling spider', 'GR-24, 95 Shore A', 'pump-p1', 290),
+  Part('pm-sensor', 'Pressure sensor 0-10 bar', '4-20 mA, G1/4', 'pump-p1', 2100),
+  Part('pk-jaw', 'Sealing jaw heater', '220 V, 400 W cartridge', 'pack-k1', 950),
+  Part('pk-knife', 'Cutting knife', 'HSS, 80 mm, serrated', 'pack-k1', 1300),
+  Part('pk-film', 'Film unwind roller', 'Aluminium, 76 mm core', 'pack-k1', 1800),
+  Part('pk-sensor', 'Registration mark sensor', 'Colour, 10 mm spot', 'pack-k1', 1650),
+];
+
+const machines = <(String, String)>[
+  ('conv-c2', 'Packing conveyor C2'),
+  ('pump-p1', 'Process pump P1'),
+  ('pack-k1', 'Pouch packer K1'),
 ];
 
 Part partById(String id) => parts.firstWhere((p) => p.id == id);
+List<Part> partsOf(String machineId) => parts.where((p) => p.machineId == machineId).toList();
 
 const lines = <ProductionLine>[
   ProductionLine('line-2', 'Packing conveyor C2', 8200),
@@ -29,6 +45,15 @@ const shelf = <ShelfItem>[
   ShelfItem('p-seal', 6, 3, 'A2-09'),
   ShelfItem('p-coupling', 2, 2, 'A3-01'),
   ShelfItem('p-sensor', 1, 2, 'C1-07'),
+  ShelfItem('pm-impeller', 0, 1, 'D1-01'),
+  ShelfItem('pm-seal', 2, 2, 'D1-04'),
+  ShelfItem('pm-bearing', 3, 2, 'D1-06'),
+  ShelfItem('pm-coupling', 1, 1, 'D1-08'),
+  ShelfItem('pm-sensor', 0, 1, 'D2-02'),
+  ShelfItem('pk-jaw', 0, 1, 'E1-03'),
+  ShelfItem('pk-knife', 2, 2, 'E1-05'),
+  ShelfItem('pk-film', 1, 1, 'E2-01'),
+  ShelfItem('pk-sensor', 0, 1, 'E2-04'),
 ];
 
 const neighbours = <Neighbour>[
@@ -55,21 +80,21 @@ const dealers = <Dealer>[
   Dealer(
     id: 'd-4', name: 'Kamptee Road Engg Stores', area: 'Kamptee Rd',
     pos: LatLng(21.1760, 79.1150), reliability: 0.70,
-    stock: [StockItem('p-bearing', 0, 200), StockItem('p-sensor', 4, 830), StockItem('p-roller', 3, 1300)],
+    stock: [StockItem('p-bearing', 0, 200), StockItem('p-sensor', 4, 830), StockItem('p-roller', 3, 1300), StockItem('pk-sensor', 2, 1690)],
   ),
   Dealer(
     id: 'd-5', name: 'Butibori Hardware & Tools', area: 'Butibori',
     pos: LatLng(20.9300, 79.0200), reliability: 0.84,
-    stock: [StockItem('p-bearing', 25, 188), StockItem('p-roller', 6, 1290), StockItem('p-sensor', 2, 810)],
+    stock: [StockItem('p-bearing', 25, 188), StockItem('p-roller', 6, 1290), StockItem('p-sensor', 2, 810), StockItem('pm-impeller', 3, 3500), StockItem('pm-sensor', 2, 2150)],
   ),
   Dealer(
     id: 'd-6', name: 'Maharaj Bagh Auto & Industrial', area: 'Sitabuldi',
     pos: LatLng(21.1450, 79.0820), reliability: 0.88,
-    stock: [StockItem('p-bearing', 60, 205), StockItem('p-belt', 9, 455), StockItem('p-seal', 30, 105), StockItem('p-sensor', 7, 790)],
+    stock: [StockItem('p-bearing', 60, 205), StockItem('p-belt', 9, 455), StockItem('p-seal', 30, 105), StockItem('p-sensor', 7, 790), StockItem('pm-bearing', 20, 255), StockItem('pm-seal', 5, 1190), StockItem('pk-jaw', 3, 980), StockItem('pk-knife', 4, 1340)],
   ),
   Dealer(
     id: 'd-7', name: 'MIHAN Spares Depot', area: 'MIHAN',
     pos: LatLng(21.0560, 79.0040), reliability: 0.90,
-    stock: [StockItem('p-bearing', 18, 200), StockItem('p-coupling', 3, 350), StockItem('p-roller', 1, 1320)],
+    stock: [StockItem('p-bearing', 18, 200), StockItem('p-coupling', 3, 350), StockItem('p-roller', 1, 1320), StockItem('pm-impeller', 1, 3420), StockItem('pk-jaw', 2, 960), StockItem('pk-film', 3, 1850), StockItem('pm-seal', 2, 1170)],
   ),
 ];

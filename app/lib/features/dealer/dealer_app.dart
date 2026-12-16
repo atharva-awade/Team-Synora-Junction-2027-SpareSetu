@@ -127,6 +127,16 @@ class _Request extends ConsumerWidget {
             ],
           ]),
         );
+      case Phase.handover:
+        final won = s.winner!.ranked.dealer.id == me.id;
+        return Panel(
+          border: won ? C.green : C.line,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(won ? 'RIDER AT THE PLANT GATE' : 'DELIVERY BY ANOTHER DEALER', style: T.label.copyWith(color: won ? C.green : C.steel)),
+            const SizedBox(height: 4),
+            Text(won ? 'Waiting for the engineer to confirm the OTP' : 'Won by ${s.winner!.ranked.dealer.name}', style: T.h2),
+          ]),
+        );
       case Phase.delivered:
         final inc = s.history.first;
         final mineWon = inc.dealer == me.name;

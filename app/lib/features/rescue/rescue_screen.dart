@@ -33,6 +33,7 @@ class RescueScreen extends ConsumerWidget {
         Phase.ladder => _Ladder(s: s, onUse: c.resolveLocally),
         Phase.auction => _Auction(s: s),
         Phase.tracking => _Tracking(s: s),
+        Phase.handover => _Handover(s: s, onConfirm: c.confirmHandover),
         Phase.delivered => _Done(s: s, goHome: goHome, lx: lx),
       }),
     ]);
@@ -67,7 +68,12 @@ class _PickPart extends StatelessWidget {
         const SizedBox(height: 4),
         Text('Tap the part. Or pick it on the 3D twin.', style: T.small),
         const SizedBox(height: 12),
-        for (final p in parts)
+        for (final m in machines) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 6),
+            child: Text(m.$2.toUpperCase(), style: T.label),
+          ),
+          for (final p in partsOf(m.$1))
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: InkWell(
@@ -88,6 +94,7 @@ class _PickPart extends StatelessWidget {
               ),
             ),
           ),
+        ],
       ]);
 }
 
@@ -229,6 +236,49 @@ class _Tracking extends StatelessWidget {
         child: LinearProgressIndicator(
           value: s.progress, minHeight: 10, backgroundColor: C.line,
           valueColor: const AlwaysStoppedAnimation(C.yellow)),
+      ),
+    ]);
+  }
+}
+
+class _Handover extends StatelessWidget {
+  final RescueState s;
+  final VoidCallback onConfirm;
+  const _Handover({required this.s, required this.onConfirm});
+  @override
+  Widget build(BuildContext context) {
+    final d = s.winner!.ranked.dealer;
+    return Column(children: [
+      Expanded(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Text('Rider at the gate', style: T.h1),
+          Text('${s.part!.name} from ${d.name}', style: T.small),
+          const SizedBox(height: 14),
+          Panel(
+            border: C.yellow,
+            color: const Color(0xFFFFF7DC),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('GATE OTP', style: T.label),
+              const SizedBox(height: 4),
+              Text(s.otp.split('').join(' '), style: T.mono(44)),
+              const SizedBox(height: 6),
+              Text('The rider shows this code. Confirm it, then the part goes to the line.', style: T.small),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          Panel(
+            child: Row(children: [
+              Icon(Icons.inventory_2, color: C.steel),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Part photo matches the dealer photo from the auction.', style: T.body)),
+              Icon(Icons.check_circle, color: C.green),
+            ]),
+          ),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: ActionRail(label: 'Confirm OTP and fit part', onTap: onConfirm),
       ),
     ]);
   }

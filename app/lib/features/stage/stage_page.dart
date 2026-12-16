@@ -1,127 +1,494 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/seed.dart';
+import '../../domain/ladder.dart';
 import '../../domain/ranking.dart';
 import '../../state/rescue.dart';
 import '../../widgets/ui.dart';
 import '../dealer/dealer_app.dart';
 import '../track/map_view.dart';
+import '../twin/twin_screen.dart';
+import '../twin/twin_view.dart';
 import 'plant_app.dart';
 
-/// Demo Stage: plant phone, dealer phone and live tracking side by side.
-class StagePage extends ConsumerWidget {
-  const StagePage({super.key});
+/// Responsive entry: control room on laptops, a tabbed shell on phones.
+class AdaptiveHome extends StatelessWidget {
+  const AdaptiveHome({super.key});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => box.maxWidth >= 900 ? const StagePage() : const MobileShell(),
+      );
+}
 
+// ---------- shared pieces ----------
+
+class Rolling extends StatelessWidget {
+  final double value;
+  final String Function(double) fmt;
+  final TextStyle style;
+  const Rolling(this.value, this.fmt, this.style, {super.key});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: value),
+        duration: const Duration(milliseconds: 600),
+        curve: kCurve,
+        builder: (_, v, __) => Text(fmt(v), style: style),
+      );
+}
+
+class DarkPanel extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  final Color? border;
+  const DarkPanel({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.border});
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: dMid,
+        padding: padding,
+        decoration: BoxDecoration(
+          color: C.night2,
+          borderRadius: BorderRadius.circular(rBig),
+          border: Border.all(color: border ?? C.nightLine, width: 1.2),
+        ),
+        child: child,
+      );
+}
+
+TextStyle _lab() => T.label.copyWith(color: C.mist);
+
+class KpiStrip extends ConsumerWidget {
+  const KpiStrip({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(rescueProvider);
-    final c = ref.read(rescueProvider.notifier);
-    return Scaffold(
-      backgroundColor: C.concrete,
-      body: SafeArea(
-        child: Column(children: [
-          if (s.halted) const HazardStripe(),
-          Container(
-            color: C.surface,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            child: Row(children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('SpareSetu', style: T.h1),
-                Text('No line stops for want of a part · Junction 2027 · Team Synora', style: T.small),
-              ]),
-              const Spacer(),
-              const DemoBadge(),
-              const SizedBox(width: 12),
-              SmallButton('Reset', onTap: c.reset),
-            ]),
+    final saved = s.history.fold<double>(0, (a, h) => a + h.saved);
+    final times = s.history.map((h) => h.downtime.inMinutes).toList()..sort();
+    final median = times.isEmpty ? 0 : times[times.length ~/ 2];
+    Widget kpi(String label, Widget value) => Padding(
+          padding: const EdgeInsets.only(right: 26),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: _lab().copyWith(fontSize: 10)),
+            value,
+          ]),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      kpi('LINES RUNNING', Text('${s.halted ? 2 : 3} / 3', style: T.mono(20, color: s.halted ? C.orange : C.surface))),
+      kpi('RESCUES', Rolling(s.history.length.toDouble(), (v) => v.round().toString(), T.mono(20, color: C.surface))),
+      kpi('RUPEES SAVED', Rolling(saved, (v) => rupees(v), T.mono(20, color: C.green))),
+      kpi('MEDIAN RESCUE', Text('$median min', style: T.mono(20, color: C.surface))),
+    ]);
+  }
+}
+
+/// The Rescue Ladder as a strip. The active rung glows.
+class LadderStrip extends ConsumerWidget {
+  const LadderStrip({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(rescueProvider);
+    final active = switch (s.phase) {
+      Phase.running => -1,
+      Phase.halted => 0,
+      Phase.ladder => 1 + min(s.ladderStep, 3) - 1,
+      Phase.auction || Phase.tracking || Phase.handover => 3,
+      Phase.delivered => 99,
+    };
+    final done = s.phase == Phase.delivered;
+    return Row(children: [
+      for (var i = 0; i < Rung.values.length; i++) ...[
+        Expanded(
+          child: AnimatedContainer(
+            duration: dMid,
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: done ? C.green.withOpacity(0.18) : (i == active ? C.yellow : C.night),
+              borderRadius: BorderRadius.circular(rSmall),
+              border: Border.all(color: done ? C.green : (i == active ? C.yellow : C.nightLine)),
+            ),
+            child: Center(
+              child: Text(Rung.values[i].title.toUpperCase(),
+                  style: T.label.copyWith(fontSize: 9, color: done ? C.green : (i == active ? C.graphite : C.mist))),
+            ),
           ),
-          Container(height: 1.2, color: C.line),
-          Expanded(
-            child: LayoutBuilder(builder: (context, box) {
-              final h = box.maxHeight - 40;
-              final w = h * 0.5;
-              return Center(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.all(20),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    _Phone(label: 'PLANT · Engineer', width: w, height: h, child: const PlantApp()),
-                    const SizedBox(width: 28),
-                    _Phone(label: 'DEALER · Gupta Bearing House', width: w, height: h, child: const DealerApp()),
-                    const SizedBox(width: 28),
-                    SizedBox(width: 420, height: h, child: _Board(s: s)),
-                  ]),
-                ),
-              );
-            }),
-          ),
+        ),
+        if (i < Rung.values.length - 1) const SizedBox(width: 4),
+      ],
+    ]);
+  }
+}
+
+class CaptionBar extends ConsumerWidget {
+  const CaptionBar({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(rescueProvider);
+    final on = s.autopilot && s.caption.isNotEmpty;
+    return AnimatedSwitcher(
+      duration: dMid,
+      child: on
+          ? Container(
+              key: ValueKey(s.caption),
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.82),
+                borderRadius: BorderRadius.circular(rBig),
+                border: Border.all(color: C.yellow, width: 1.5),
+              ),
+              child: Text(s.caption, style: T.h2.copyWith(color: C.surface), textAlign: TextAlign.center),
+            ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.3, end: 0, duration: 260.ms)
+          : const SizedBox(key: ValueKey('none'), height: 0),
+    );
+  }
+}
+
+/// A guarded stop switch. Press it to start the story by hand.
+class StopSwitch extends ConsumerWidget {
+  const StopSwitch({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(rescueProvider);
+    final live = s.phase == Phase.running || s.phase == Phase.delivered;
+    return InkWell(
+      borderRadius: BorderRadius.circular(rSmall),
+      onTap: live
+          ? () {
+              final c = ref.read(rescueProvider.notifier);
+              c.reset();
+              c.haltLine();
+            }
+          : null,
+      child: AnimatedContainer(
+        duration: dMid,
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: live ? C.red : C.night2,
+          borderRadius: BorderRadius.circular(rSmall),
+          border: Border.all(color: live ? Colors.white : C.nightLine, width: 1.6),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.power_settings_new, color: live ? Colors.white : C.mist, size: 18),
+          const SizedBox(width: 6),
+          Text(live ? 'STOP LINE C2' : 'LINE STOPPED',
+              style: T.label.copyWith(color: live ? Colors.white : C.mist, fontSize: 12)),
         ]),
       ),
     );
   }
 }
 
-class _Phone extends StatelessWidget {
+class AutopilotButton extends ConsumerWidget {
+  const AutopilotButton({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(rescueProvider);
+    final c = ref.read(rescueProvider.notifier);
+    return InkWell(
+      borderRadius: BorderRadius.circular(rSmall),
+      onTap: s.autopilot && s.phase != Phase.delivered ? c.reset : c.runAutopilot,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: C.yellow,
+          borderRadius: BorderRadius.circular(rSmall),
+          border: Border.all(color: C.graphite, width: 2),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(s.autopilot && s.phase != Phase.delivered ? Icons.stop : Icons.play_arrow, color: C.graphite, size: 20),
+          const SizedBox(width: 6),
+          Text(s.autopilot && s.phase != Phase.delivered ? 'STOP DEMO' : 'AUTOPILOT DEMO',
+              style: T.label.copyWith(color: C.graphite, fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------- the board ----------
+
+class Board extends ConsumerWidget {
+  final double twinHeight, mapHeight;
+  const Board({super.key, this.twinHeight = 230, this.mapHeight = 260});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(rescueProvider);
+    final tc = ref.watch(twinProvider);
+    final w = s.winner;
+    final tracking = s.phase == Phase.tracking || s.phase == Phase.handover || s.phase == Phase.delivered;
+    final route = tracking && w != null ? routeFor(w.ranked.dealer.pos, plantPos) : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      DarkPanel(
+        border: s.halted ? C.red : C.nightLine,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('DOWNTIME METER', style: _lab()),
+              const SizedBox(height: 2),
+              Text(rupees(s.cost), style: T.mono(38, color: s.halted ? C.red : C.surface))
+                  .animate(target: s.halted ? 1 : 0, onPlay: (c) => c.repeat(reverse: true))
+                  .tint(color: C.red.withOpacity(0.0), end: 0),
+              Text(
+                s.halted
+                    ? 'Stopped ${clock(s.downtime)} · demo clock 1 s = 1 min'
+                    : s.phase == Phase.delivered
+                        ? 'Line back up after ${clock(s.downtime)}'
+                        : 'All lines running',
+                style: T.small.copyWith(color: C.mist),
+              ),
+            ]),
+          ),
+          if (s.phase == Phase.delivered)
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('SAVED VS PHONE CALLS', style: _lab().copyWith(fontSize: 9)),
+              Text(rupees(s.history.first.saved), style: T.mono(24, color: C.green)),
+            ]).animate().fadeIn(duration: 300.ms).scale(begin: const Offset(0.9, 0.9)),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      const LadderStrip(),
+      const SizedBox(height: 10),
+      DarkPanel(
+        padding: EdgeInsets.zero,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(rBig),
+          child: Container(
+            color: C.concrete,
+            child: Stack(children: [
+              TwinView(controller: tc, height: twinHeight),
+              Positioned(
+                left: 10, top: 8,
+                child: Tag(s.halted ? 'Digital twin · halted' : 'Digital twin · live',
+                    color: s.halted ? C.red : C.green, filled: true),
+              ),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      DarkPanel(
+        padding: EdgeInsets.zero,
+        child: MapView(
+          ranked: s.ladder?.dealers ?? rankDealers(dealers: dealers, partId: 'p-bearing', from: plantPos),
+          highlightId: w?.ranked.dealer.id,
+          route: route,
+          progress: s.progress,
+          pitched: false,
+          rings: !tracking,
+          height: mapHeight,
+          cam: route != null ? fitRoute(route) : null,
+        ),
+      ),
+    ]);
+  }
+}
+
+// ---------- the control room ----------
+
+class Phone extends StatelessWidget {
   final String label;
   final double width, height;
   final Widget child;
-  const _Phone({required this.label, required this.width, required this.height, required this.child});
+  const Phone({super.key, required this.label, required this.width, required this.height, required this.child});
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: T.label),
-        const SizedBox(height: 6),
+        Text(label, style: _lab()),
+        const SizedBox(height: 8),
         Container(
-          width: width.clamp(320, 460), height: height - 24,
+          width: width, height: height,
           decoration: BoxDecoration(
-            border: Border.all(color: C.graphite, width: 6),
-            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFF3A444C), width: 7),
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 30, offset: const Offset(0, 14))],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(23),
             child: MediaQuery(
-              data: MediaQuery.of(context).copyWith(size: Size(width.clamp(320, 460), height - 24)),
-              child: Navigator(
-                onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => Scaffold(body: child)),
-              ),
+              data: MediaQuery.of(context).copyWith(size: Size(width, height)),
+              child: Navigator(onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => Scaffold(body: child))),
             ),
           ),
         ),
       ]);
 }
 
-class _Board extends StatelessWidget {
-  final RescueState s;
-  const _Board({required this.s});
+class _GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = Colors.white.withOpacity(0.035)..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 40) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
+    }
+    for (double y = 0; y < size.height; y += 40) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+class StagePage extends ConsumerWidget {
+  const StagePage({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(rescueProvider);
+    final c = ref.read(rescueProvider.notifier);
+    return Scaffold(
+      backgroundColor: C.night,
+      body: Stack(children: [
+        Positioned.fill(child: CustomPaint(painter: _GridPainter())),
+        SafeArea(
+          child: Column(children: [
+            if (s.halted) const HazardStripe(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+              child: LayoutBuilder(builder: (context, b) {
+                final wide = b.maxWidth > 1180;
+                return Row(children: [
+                  Container(width: 8, height: 38, color: C.yellow),
+                  const SizedBox(width: 12),
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('SpareSetu', style: T.h1.copyWith(color: C.surface)),
+                    Text('No line stops for want of a part', style: T.small.copyWith(color: C.mist)),
+                  ]),
+                  const Spacer(),
+                  if (wide) const KpiStrip(),
+                  if (wide) const SizedBox(width: 10),
+                  const AutopilotButton(),
+                  const SizedBox(width: 10),
+                  const StopSwitch(),
+                  const SizedBox(width: 10),
+                  InkWell(
+                    onTap: c.reset,
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(rSmall), border: Border.all(color: C.nightLine, width: 1.4)),
+                      child: Text('RESET', style: T.label.copyWith(color: C.mist, fontSize: 12)),
+                    ),
+                  ),
+                ]);
+              }),
+            ),
+            Container(height: 1, color: C.nightLine),
+            Expanded(
+              child: LayoutBuilder(builder: (context, box) {
+                final h = max(520.0, box.maxHeight - 90);
+                final pw = (h * 0.5).clamp(330.0, 430.0).toDouble();
+                final three = box.maxWidth >= 1300;
+                final phones = Row(mainAxisSize: MainAxisSize.min, children: [
+                  Phone(label: 'PLANT · ENGINEER', width: pw, height: h, child: const PlantApp())
+                      .animate().fadeIn(duration: 400.ms).slideY(begin: 0.04, end: 0),
+                  const SizedBox(width: 26),
+                  Phone(label: 'DEALER · GUPTA BEARING HOUSE', width: pw, height: h, child: const DealerApp())
+                      .animate().fadeIn(delay: 120.ms, duration: 400.ms).slideY(begin: 0.04, end: 0),
+                ]);
+                if (three) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Spacer(),
+                      Padding(padding: const EdgeInsets.only(top: 14), child: phones),
+                      const SizedBox(width: 26),
+                      SizedBox(
+                        width: 470,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: SingleChildScrollView(child: Board(twinHeight: 220, mapHeight: (h - 380).clamp(220.0, 420.0).toDouble())),
+                        ),
+                      ),
+                      const Spacer(),
+                    ]),
+                  );
+                }
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(children: [
+                    phones,
+                    const SizedBox(height: 22),
+                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: const Board()),
+                  ]),
+                );
+              }),
+            ),
+            const CaptionBar(),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ---------- phones and small screens ----------
+
+class MobileShell extends ConsumerStatefulWidget {
+  const MobileShell({super.key});
+  @override
+  ConsumerState<MobileShell> createState() => _MobileShellState();
+}
+
+class _MobileShellState extends ConsumerState<MobileShell> {
+  int tab = 0;
   @override
   Widget build(BuildContext context) {
-    final w = s.winner;
-    final tracking = s.phase == Phase.tracking || s.phase == Phase.delivered;
-    return ListView(children: [
-      Panel(
-        border: s.halted ? C.red : C.line,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('DOWNTIME METER', style: T.label),
-          Text(rupees(s.cost), style: T.big.copyWith(color: s.halted ? C.red : C.graphite)),
-          Text(s.halted ? 'Line stopped ${clock(s.downtime)}' : s.phase == Phase.delivered ? 'Back up after ${clock(s.downtime)}' : 'All lines running', style: T.small),
+    final s = ref.watch(rescueProvider);
+    return Scaffold(
+      backgroundColor: C.night,
+      body: SafeArea(
+        child: Column(children: [
+          if (s.halted) const HazardStripe(height: 6),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: Row(children: [
+              Container(width: 6, height: 26, color: C.yellow),
+              const SizedBox(width: 8),
+              Text('SpareSetu', style: T.h2.copyWith(color: C.surface)),
+              const Spacer(),
+              for (final e in [(0, 'Plant'), (1, 'Dealer'), (2, 'Live')])
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: InkWell(
+                    onTap: () => setState(() => tab = e.$1),
+                    child: AnimatedContainer(
+                      duration: dFast,
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: tab == e.$1 ? C.yellow : Colors.transparent,
+                        borderRadius: BorderRadius.circular(rSmall),
+                        border: Border.all(color: tab == e.$1 ? C.yellow : C.nightLine),
+                      ),
+                      child: Text(e.$2.toUpperCase(),
+                          style: T.label.copyWith(color: tab == e.$1 ? C.graphite : C.mist, fontSize: 11)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          Expanded(
+            child: IndexedStack(index: tab, children: [
+              Scaffold(body: const PlantApp()),
+              Scaffold(body: const DealerApp()),
+              SingleChildScrollView(padding: const EdgeInsets.all(12), child: const Board(twinHeight: 240, mapHeight: 300)),
+            ]),
+          ),
+          const CaptionBar(),
+          if (tab == 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: const AutopilotButton(),
+            ),
         ]),
       ),
-      const SizedBox(height: 12),
-      Text('LIVE TRACKING', style: T.label),
-      const SizedBox(height: 6),
-      MapView(
-        ranked: s.ladder?.dealers ?? rankDealers(dealers: dealers, partId: 'p-bearing', from: plantPos),
-        highlightId: w?.ranked.dealer.id,
-        route: tracking && w != null ? routeFor(w.ranked.dealer.pos, plantPos) : null,
-        progress: s.progress,
-        pitched: tracking,
-        rings: !tracking,
-        height: 380,
-        cam: tracking && w != null ? fitRoute(routeFor(w.ranked.dealer.pos, plantPos)) : null,
-      ),
-      const SizedBox(height: 10),
-      Text('Try it: tap "Simulate: line stops" on the Plant phone. Then claim the order as the dealer.', style: T.small),
-    ]);
+    );
   }
 }

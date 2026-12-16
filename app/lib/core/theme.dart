@@ -12,6 +12,11 @@ class C {
   static const green = Color(0xFF2E8B57);
   static const red = Color(0xFFD33A2C);
   static const orange = Color(0xFFE46F12);
+  // Control room (stage background)
+  static const night = Color(0xFF111518);
+  static const night2 = Color(0xFF1A2025);
+  static const nightLine = Color(0xFF2B343B);
+  static const mist = Color(0xFF9AA4AC);
 }
 
 const double rSmall = 6;
@@ -39,6 +44,8 @@ class T {
   static TextStyle small = _t(13, FontWeight.w500, color: C.steel, height: 1.25);
   static TextStyle label = _t(12, FontWeight.w700, color: C.steel);
   static TextStyle big = _t(40, FontWeight.w800, height: 1.0);
+  static TextStyle mono(double size, {Color? color, FontWeight w = FontWeight.w700}) =>
+      GoogleFonts.jetBrainsMono(fontSize: size, fontWeight: w, color: color ?? C.graphite);
   static TextStyle btn = _t(17, FontWeight.w800);
 }
 

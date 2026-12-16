@@ -5,17 +5,15 @@ import 'core/theme.dart';
 import 'features/dealer/dealer_app.dart';
 import 'features/stage/plant_app.dart';
 import 'features/stage/stage_page.dart';
+import 'features/twin/twin_screen.dart';
+import 'state/rescue.dart';
 
 void main() => runApp(const ProviderScope(child: SpareSetuApp()));
 
 final _router = GoRouter(routes: [
   GoRoute(
     path: '/',
-    builder: (context, state) => LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= 1000
-          ? const StagePage()
-          : const Scaffold(body: SafeArea(child: PlantApp())),
-    ),
+    builder: (context, state) => const AdaptiveHome(),
   ),
   GoRoute(path: '/stage', builder: (_, __) => const StagePage()),
   GoRoute(path: '/plant', builder: (_, __) => const Scaffold(body: SafeArea(child: PlantApp()))),
@@ -30,5 +28,18 @@ class SpareSetuApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         routerConfig: _router,
+        builder: (context, child) => TwinSync(child: child ?? const SizedBox()),
       );
+}
+
+/// Keeps the 3D twin in step with the rescue, on every screen.
+class TwinSync extends ConsumerWidget {
+  final Widget child;
+  const TwinSync({super.key, required this.child});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tc = ref.read(twinProvider);
+    ref.listen<RescueState>(rescueProvider, (prev, next) => syncTwin(tc, prev, next));
+    return child;
+  }
 }

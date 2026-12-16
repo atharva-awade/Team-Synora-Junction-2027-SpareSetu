@@ -27,7 +27,7 @@ jobs:
       - name: Build web
         run: |
           REPO="${GITHUB_REPOSITORY#*/}"
-          flutter build web --release --no-web-resources-cdn --base-href "/${REPO}/"
+          flutter build web --release --no-web-resources-cdn --pwa-strategy=none --base-href "/${REPO}/"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/build/web
